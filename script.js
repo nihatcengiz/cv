@@ -125,11 +125,8 @@ const i18nData = {
     exp5_desc: "Kapsamlı medikal cihaz envanteri oluşturulması, ameliyathane ve yoğun bakım cihazlarının periyodik bakım, kalibrasyon ve arıza giderme operasyonlarında görev aldım.",
     title_skills: "Teknik Yetenekler & Araçlar",
     skill_cat1: "Tasarım & Simülasyon Araçları",
-    level_advanced: "Yüksek",
-    level_proficient: "İyi",
     level_sim: "Güç Simülasyonu",
     skill_cat2: "Güç Elektroniği",
-    level_core: "Sık Çalıştığım Alan",
     skill_cat3: "Gömülü Sistemler & Haberleşme",
     level_ui: "Arayüz Tasarımı",
     skill_cat4: "Elektronik Donanım & Üretim",
@@ -157,7 +154,10 @@ const i18nData = {
     btn_dl_tr: "Türkçe PDF İndir",
     btn_dl_en: "Download English PDF",
     back_to_top: "Yukarı Çık",
-    copied_toast: "Panoya kopyalandı!"
+    copied_toast: "Panoya kopyalandı!",
+    title_theme: "Tema Değiştir (Açık/Koyu)",
+    aria_menu: "Menüyü Aç/Kapat",
+    title_print: "Yazdır veya PDF olarak kaydet"
   },
   en: {
     page_title: "Nihat Cengiz Pamuk | Electrical & Biomedical Engineer",
@@ -271,11 +271,8 @@ const i18nData = {
     exp5_desc: "Assisted in building comprehensive medical device inventory systems; participated in equipment troubleshooting, preventive maintenance, and calibration across surgical and ICU wards.",
     title_skills: "Technical Skills & Competencies",
     skill_cat1: "Design & Simulation Tools",
-    level_advanced: "High",
-    level_proficient: "Good",
     level_sim: "Power Simulation",
     skill_cat2: "Power Electronics",
-    level_core: "Frequent Focus",
     skill_cat3: "Embedded Systems & Communication",
     level_ui: "UI/UX Design",
     skill_cat4: "Hardware Engineering & Production",
@@ -303,7 +300,10 @@ const i18nData = {
     btn_dl_tr: "Download Turkish PDF",
     btn_dl_en: "Download English PDF",
     back_to_top: "Back to Top",
-    copied_toast: "Copied to clipboard!"
+    copied_toast: "Copied to clipboard!",
+    title_theme: "Toggle Theme (Light/Dark)",
+    aria_menu: "Toggle Navigation Menu",
+    title_print: "Print or save as PDF"
   }
 };
 
@@ -371,6 +371,17 @@ function applyLanguage(lang) {
     }
   });
 
+  // Update title & aria-label attributes
+  document.querySelectorAll('[data-i18n-title]').forEach((el) => {
+    const key = el.getAttribute('data-i18n-title');
+    if (dictionary[key]) el.setAttribute('title', dictionary[key]);
+  });
+
+  document.querySelectorAll('[data-i18n-aria]').forEach((el) => {
+    const key = el.getAttribute('data-i18n-aria');
+    if (dictionary[key]) el.setAttribute('aria-label', dictionary[key]);
+  });
+
   // Update page title
   document.title = dictionary.page_title;
 
@@ -410,14 +421,16 @@ function initNavigation() {
 
   if (mobileToggle && mainNav) {
     mobileToggle.addEventListener('click', () => {
-      mobileToggle.classList.toggle('open');
+      const isOpen = mobileToggle.classList.toggle('open');
       mainNav.classList.toggle('open');
+      mobileToggle.setAttribute('aria-expanded', String(isOpen));
     });
 
     navLinks.forEach((link) => {
       link.addEventListener('click', () => {
         mobileToggle.classList.remove('open');
         mainNav.classList.remove('open');
+        mobileToggle.setAttribute('aria-expanded', 'false');
       });
     });
   }
@@ -464,12 +477,14 @@ function initDropdown() {
   if (trigger && wrapper) {
     trigger.addEventListener('click', (e) => {
       e.stopPropagation();
-      wrapper.classList.toggle('open');
+      const isOpen = wrapper.classList.toggle('open');
+      trigger.setAttribute('aria-expanded', String(isOpen));
     });
 
     document.addEventListener('click', (e) => {
       if (!wrapper.contains(e.target)) {
         wrapper.classList.remove('open');
+        trigger.setAttribute('aria-expanded', 'false');
       }
     });
   }
@@ -582,10 +597,13 @@ function stepLightbox(direction) {
   showLightboxSlide(lightboxIndex + direction);
 }
 
+let lastFocusedElement = null;
+
 function openLightbox(slides, startIndex = 0) {
   const modal = document.getElementById('lightbox-modal');
   if (!modal) return;
 
+  lastFocusedElement = document.activeElement;
   lightboxSlides = Array.isArray(slides) ? slides : [{ src: slides }];
   lightboxIndex = startIndex;
   renderLightboxSlide();
@@ -593,13 +611,20 @@ function openLightbox(slides, startIndex = 0) {
   modal.classList.toggle('has-nav', lightboxSlides.length > 1);
   modal.classList.add('active');
   document.body.style.overflow = 'hidden';
+
+  const closeBtn = document.getElementById('lightbox-close');
+  if (closeBtn) closeBtn.focus();
 }
 
-function closeLightbox(e) {
+function closeLightbox() {
   const modal = document.getElementById('lightbox-modal');
-  if (modal) {
+  if (modal && modal.classList.contains('active')) {
     modal.classList.remove('active');
     document.body.style.overflow = '';
+    if (lastFocusedElement && typeof lastFocusedElement.focus === 'function') {
+      lastFocusedElement.focus();
+    }
+    lastFocusedElement = null;
   }
 }
 
@@ -664,11 +689,14 @@ function copyToClipboard(text, btnElement) {
   navigator.clipboard.writeText(text).then(() => {
     showToast(i18nData[currentLanguage].copied_toast || 'Kopyalandı!');
     if (btnElement) {
-      const originalText = btnElement.innerHTML;
-      btnElement.innerHTML = '<span>✓</span>';
-      setTimeout(() => {
-        btnElement.innerHTML = originalText;
-      }, 1500);
+      const labelEl = btnElement.querySelector('[data-i18n="btn_copy"]');
+      if (labelEl) {
+        labelEl.textContent = '✓';
+        setTimeout(() => {
+          const dict = i18nData[currentLanguage] || i18nData.tr;
+          labelEl.textContent = dict.btn_copy || 'Kopyala';
+        }, 1500);
+      }
     }
   }).catch((err) => {
     console.error('Copy failed', err);
