@@ -23,6 +23,7 @@
   
   <!-- Stylesheet -->
   <link rel="stylesheet" href="style.css?v=4.0">
+  <link rel="stylesheet" href="liquid-glass.css?v=1.8">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚡</text></svg>">
 </head>
 <body>
@@ -46,10 +47,13 @@
       </nav>
 
       <div class="header-actions">
+        <div class="lg-melt">
+        <div class="lg-melt-goo" aria-hidden="true"><i></i><i></i><i></i></div>
         <!-- Language Switcher -->
         <button id="lang-toggle-btn" class="action-btn pill-btn" title="Dili Değiştir / Switch Language" aria-label="Dili Değiştir / Switch Language">
           <span class="flag-icon" id="current-flag">🇹🇷</span>
           <span class="lang-text" id="current-lang-text">TR</span>
+          <span class="lg-seg" aria-hidden="true"><span class="lg-thumb"></span><span class="lg-seg-opt">TR</span><span class="lg-seg-opt">EN</span></span>
         </button>
 
         <!-- Theme Toggle -->
@@ -68,7 +72,9 @@
           <svg class="moon-icon" viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
           </svg>
+          <span class="lg-thumb" aria-hidden="true"></span>
         </button>
+        </div>
 
         <!-- Download CV Dropdown Button -->
         <div class="dropdown-wrapper">
@@ -941,5 +947,6 @@
 
   <!-- Scripts -->
   <script src="script.js?v=4.0"></script>
+  <script src="liquid-glass.js?v=1.3" defer></script>
 </body>
 </html>

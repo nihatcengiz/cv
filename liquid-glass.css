@@ -1,0 +1,613 @@
+/* ==========================================================================
+   Liquid Glass layer (experimental branch: liquid-glass-ui)
+   Idea adapted from bilalgursen/liquid-glass (MIT, React + WebGL2).
+   This is a vanilla re-implementation: CSS backdrop-filter for frost,
+   an SVG displacement map (built in liquid-glass.js from a rounded-box
+   bevel height field) for edge refraction, rim + pointer light in CSS.
+   Remove this file and liquid-glass.js to get the flat design back.
+   ========================================================================== */
+
+:root {
+  --lg-tint: rgba(22, 27, 36, 0.42);
+  --lg-tint-strong: rgba(22, 27, 36, 0.62);
+  --lg-rim: rgba(255, 255, 255, 0.22);
+  --lg-rim-soft: rgba(255, 255, 255, 0.06);
+  --lg-light: rgba(255, 255, 255, 0.10);
+  --lg-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  --lg-blur: 16px;
+  --lg-grid-minor: rgba(255, 255, 255, 0.035);
+  --lg-grid-major: rgba(255, 255, 255, 0.07);
+  --lg-trace: rgba(232, 163, 61, 0.16);
+  --lg-radius: 16px;
+}
+
+[data-theme="light"] {
+  --lg-tint: rgba(255, 253, 249, 0.50);
+  --lg-tint-strong: rgba(255, 253, 249, 0.72);
+  --lg-rim: rgba(255, 255, 255, 0.85);
+  --lg-rim-soft: rgba(30, 33, 40, 0.08);
+  --lg-light: rgba(255, 255, 255, 0.55);
+  --lg-shadow: 0 10px 30px rgba(60, 45, 20, 0.12);
+  --lg-grid-minor: rgba(30, 33, 40, 0.05);
+  --lg-grid-major: rgba(30, 33, 40, 0.09);
+  --lg-trace: rgba(168, 100, 26, 0.20);
+}
+
+/* --------------------------------------------------------------------------
+   Backdrop: glass needs something behind it to bend
+   -------------------------------------------------------------------------- */
+.lg-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* Engineering sheet: fine grid with a heavier line every 5 cells */
+.lg-grid,
+.lg-traces {
+  position: absolute;
+  inset: 0;
+}
+
+.lg-grid {
+  background-image:
+    linear-gradient(var(--lg-grid-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--lg-grid-major) 1px, transparent 1px),
+    linear-gradient(var(--lg-grid-minor) 1px, transparent 1px),
+    linear-gradient(90deg, var(--lg-grid-minor) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  background-position: -1px -1px;
+}
+
+/* PCB copper: 45-degree traces, vias and an SMD footprint, tiled.
+   The SVG is a mask, so the colour comes from the theme. */
+.lg-traces {
+  background: var(--lg-trace);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480' fill='none' stroke='black'%3E%3Cg stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M0 48H168L216 96H336L384 48H480'/%3E%3Cpath d='M0 312H96L144 360H288L336 312H480'/%3E%3Cpath d='M0 336H72L120 384H264L312 336H480' opacity='.6'/%3E%3Cpath d='M240 0V24L264 48'/%3E%3Cpath d='M432 480V432L456 408'/%3E%3Cpath d='M24 480V420'/%3E%3Cpath d='M192 168H264L288 192V240'/%3E%3Cpath d='M360 168V216L384 240H432'/%3E%3C/g%3E%3Cg stroke-width='2'%3E%3Ccircle cx='456' cy='408' r='5'/%3E%3Ccircle cx='24' cy='414' r='5'/%3E%3Ccircle cx='192' cy='168' r='5'/%3E%3Ccircle cx='288' cy='246' r='5'/%3E%3Ccircle cx='360' cy='162' r='5'/%3E%3Ccircle cx='438' cy='240' r='5'/%3E%3C/g%3E%3Cg fill='black' stroke='none'%3E%3Crect x='80' y='200' width='8' height='14' rx='1'/%3E%3Crect x='96' y='200' width='8' height='14' rx='1'/%3E%3Crect x='112' y='200' width='8' height='14' rx='1'/%3E%3Crect x='128' y='200' width='8' height='14' rx='1'/%3E%3Crect x='80' y='250' width='8' height='14' rx='1'/%3E%3Crect x='96' y='250' width='8' height='14' rx='1'/%3E%3Crect x='112' y='250' width='8' height='14' rx='1'/%3E%3Crect x='128' y='250' width='8' height='14' rx='1'/%3E%3C/g%3E%3Crect x='74' y='218' width='68' height='28' rx='2' stroke-width='1.5'/%3E%3C/svg%3E") 0 0 / 480px 480px repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480' fill='none' stroke='black'%3E%3Cg stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M0 48H168L216 96H336L384 48H480'/%3E%3Cpath d='M0 312H96L144 360H288L336 312H480'/%3E%3Cpath d='M0 336H72L120 384H264L312 336H480' opacity='.6'/%3E%3Cpath d='M240 0V24L264 48'/%3E%3Cpath d='M432 480V432L456 408'/%3E%3Cpath d='M24 480V420'/%3E%3Cpath d='M192 168H264L288 192V240'/%3E%3Cpath d='M360 168V216L384 240H432'/%3E%3C/g%3E%3Cg stroke-width='2'%3E%3Ccircle cx='456' cy='408' r='5'/%3E%3Ccircle cx='24' cy='414' r='5'/%3E%3Ccircle cx='192' cy='168' r='5'/%3E%3Ccircle cx='288' cy='246' r='5'/%3E%3Ccircle cx='360' cy='162' r='5'/%3E%3Ccircle cx='438' cy='240' r='5'/%3E%3C/g%3E%3Cg fill='black' stroke='none'%3E%3Crect x='80' y='200' width='8' height='14' rx='1'/%3E%3Crect x='96' y='200' width='8' height='14' rx='1'/%3E%3Crect x='112' y='200' width='8' height='14' rx='1'/%3E%3Crect x='128' y='200' width='8' height='14' rx='1'/%3E%3Crect x='80' y='250' width='8' height='14' rx='1'/%3E%3Crect x='96' y='250' width='8' height='14' rx='1'/%3E%3Crect x='112' y='250' width='8' height='14' rx='1'/%3E%3Crect x='128' y='250' width='8' height='14' rx='1'/%3E%3C/g%3E%3Crect x='74' y='218' width='68' height='28' rx='2' stroke-width='1.5'/%3E%3C/svg%3E") 0 0 / 480px 480px repeat;
+}
+
+main, footer { position: relative; z-index: 1; }
+
+/* overflow-x: hidden on body made body a scroll box, so the sticky header
+   scrolled away. clip hides the overflow without that side effect. */
+html, body { overflow-x: clip; }
+
+/* --------------------------------------------------------------------------
+   Shared glass surface
+   -------------------------------------------------------------------------- */
+.glass-panel,
+.lg-surface {
+  --lg-mx: 50%;
+  --lg-my: 0%;
+  background:
+    radial-gradient(circle at var(--lg-mx) var(--lg-my), var(--lg-light), transparent 45%),
+    linear-gradient(180deg, var(--lg-rim-soft), transparent 40%),
+    var(--lg-tint);
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(170%);
+  backdrop-filter: blur(var(--lg-blur)) saturate(170%);
+  border: 1px solid var(--lg-rim-soft);
+  border-radius: var(--lg-radius);
+  box-shadow:
+    inset 0 1px 0 var(--lg-rim),
+    inset 0 -1px 0 var(--lg-rim-soft),
+    inset 1px 0 0 var(--lg-rim-soft),
+    var(--lg-shadow);
+}
+
+.glass-panel:hover {
+  border-color: var(--lg-rim);
+}
+
+/* Refraction (Chromium only: SVG filter inside backdrop-filter).
+   The filter id is set per element by liquid-glass.js. */
+.lg-refract {
+  -webkit-backdrop-filter: var(--lg-filter) blur(4px) saturate(170%);
+  backdrop-filter: var(--lg-filter) blur(4px) saturate(170%);
+}
+
+/* --------------------------------------------------------------------------
+   Header: glass sits on ::before so the fixed mobile nav and the dropdown
+   keep the page as their backdrop (backdrop-filter on the header itself
+   would trap both).
+   -------------------------------------------------------------------------- */
+.site-header,
+[data-theme="light"] .site-header {
+  background: transparent;
+  border-bottom-color: var(--lg-rim-soft);
+}
+
+.site-header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--lg-tint-strong);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: inset 0 -1px 0 var(--lg-rim-soft), inset 0 1px 0 var(--lg-rim);
+  pointer-events: none;
+}
+
+.dropdown-menu {
+  background: var(--lg-tint-strong);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid var(--lg-rim-soft);
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 var(--lg-rim), var(--lg-shadow);
+}
+
+.dropdown-item { border-radius: 10px; }
+
+@media (max-width: 768px) {
+  .main-nav {
+    background: var(--lg-tint-strong);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Controls: pill glass buttons with a springy press
+   -------------------------------------------------------------------------- */
+.action-btn,
+.btn-outline,
+.mobile-toggle {
+  background:
+    radial-gradient(circle at var(--lg-mx, 50%) var(--lg-my, 0%), var(--lg-light), transparent 60%),
+    var(--lg-tint);
+  -webkit-backdrop-filter: blur(10px) saturate(170%);
+  backdrop-filter: blur(10px) saturate(170%);
+  border: 1px solid var(--lg-rim-soft);
+  box-shadow: inset 0 1px 0 var(--lg-rim), 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+
+.action-btn,
+.btn,
+.mobile-toggle {
+  border-radius: var(--radius-full);
+  /* transform is driven by the spring in liquid-glass.js */
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast),
+    box-shadow var(--transition-fast);
+  will-change: transform;
+}
+
+.btn-primary {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.15),
+    0 6px 18px rgba(232, 163, 61, 0.30);
+}
+
+/* --------------------------------------------------------------------------
+   Melt group: language selector + theme switch.
+   The buttons are transparent; their bodies are drawn by .lg-melt-goo, a
+   layer of plain shapes run through a blur + alpha threshold filter
+   (#lg-goo, built in JS), so the shapes fuse like liquid when they meet.
+   Same idea as the smooth-min "melt" in the original shader.
+   -------------------------------------------------------------------------- */
+.lg-melt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.lg-melt-goo {
+  position: absolute;
+  inset: -12px;
+  pointer-events: none;
+  filter: url(#lg-goo) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.22));
+  opacity: 0.78;
+}
+
+[data-theme="light"] .lg-melt-goo {
+  opacity: 0.72;
+  filter: url(#lg-goo) drop-shadow(0 4px 10px rgba(60, 45, 20, 0.12));
+}
+
+.lg-melt-goo i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background: var(--lg-goo);
+  border-radius: 999px;
+  transform-origin: 0 0;
+}
+
+:root { --lg-goo: #2a313d; }
+[data-theme="light"] { --lg-goo: #ffffff; }
+
+.lg-melt .action-btn {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.lg-melt .action-btn:hover {
+  border-color: transparent;
+}
+
+/* No SVG goo support (Safari bug) or no JS: fall back to plain glass */
+html:not(.lg-goo-ready) .lg-melt-goo { display: none; }
+html:not(.lg-goo-ready) .lg-melt .action-btn {
+  background: var(--lg-tint);
+  border-color: var(--lg-rim-soft);
+  box-shadow: inset 0 1px 0 var(--lg-rim);
+}
+
+/* Shared liquid thumb */
+.lg-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.04)),
+    var(--accent-cyan);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.18),
+    0 2px 6px rgba(0, 0, 0, 0.25);
+  transform-origin: 50% 50%;
+  will-change: transform;
+  pointer-events: none;
+}
+
+/* TR | EN segmented selector inside the language button */
+#lang-toggle-btn {
+  padding: 0;
+  height: 36px;
+}
+
+#lang-toggle-btn .flag-icon,
+#lang-toggle-btn .lang-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.lg-seg {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 100%;
+  padding: 3px;
+}
+
+.lg-seg .lg-thumb {
+  width: calc(50% - 3px);
+  height: calc(100% - 6px);
+}
+
+.lg-seg-opt {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-width: 38px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  transition: color var(--transition-fast);
+}
+
+html[lang="tr"] .lg-seg-opt:nth-of-type(2),
+html[lang="en"] .lg-seg-opt:nth-of-type(3) {
+  color: #12161d;
+}
+
+[data-theme="light"][lang="tr"] .lg-seg-opt:nth-of-type(2),
+[data-theme="light"][lang="en"] .lg-seg-opt:nth-of-type(3) {
+  color: #ffffff;
+}
+
+/* Theme switch: sun and moon at the ends, the thumb slides between them */
+#theme-toggle-btn {
+  position: relative;
+  width: 64px;
+  height: 36px;
+  justify-content: space-between;
+  padding: 0 10px;
+}
+
+#theme-toggle-btn .sun-icon,
+#theme-toggle-btn .moon-icon {
+  display: block;
+  position: relative;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+  transition: color var(--transition-fast);
+}
+
+#theme-toggle-btn .sun-icon { order: 1; }
+#theme-toggle-btn .moon-icon { order: 2; }
+#theme-toggle-btn .moon-icon { color: #12161d; }
+[data-theme="light"] #theme-toggle-btn .moon-icon { color: var(--text-muted); }
+[data-theme="light"] #theme-toggle-btn .sun-icon { color: #ffffff; }
+
+#theme-toggle-btn .lg-thumb {
+  width: 30px;
+  height: 30px;
+}
+
+/* --------------------------------------------------------------------------
+   Wave: a ring of light spreads from the click point on a glass card
+   -------------------------------------------------------------------------- */
+.glass-panel { position: relative; }
+
+.lg-wave-host {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.lg-wave {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  border-radius: 50%;
+  background: radial-gradient(circle, transparent 52%, var(--lg-wave) 64%, transparent 72%);
+  animation: lg-wave 0.9s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+:root { --lg-wave: rgba(255, 255, 255, 0.22); }
+[data-theme="light"] { --lg-wave: rgba(168, 100, 26, 0.22); }
+
+@keyframes lg-wave {
+  from { transform: scale(1); opacity: 1; }
+  to { transform: scale(var(--lg-wave-size, 40)); opacity: 0; }
+}
+
+
+/* --------------------------------------------------------------------------
+   Popups: dropdown, mobile menu and lightbox open with a spring
+   (liquid-glass.js drives transform; CSS keeps opacity and visibility)
+   -------------------------------------------------------------------------- */
+.dropdown-menu { transform-origin: 85% 0; }
+.main-nav { transform-origin: 50% 0; }
+
+/* Lightbox: frosted backdrop, glass dialog, glass controls */
+.lightbox-modal {
+  background: rgba(6, 9, 14, 0.55);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+}
+
+[data-theme="light"] .lightbox-modal { background: rgba(40, 34, 24, 0.35); }
+
+.lightbox-dialog {
+  background: var(--lg-tint-strong);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  backdrop-filter: blur(24px) saturate(170%);
+  border: 1px solid var(--lg-rim-soft);
+  border-radius: 22px;
+  box-shadow:
+    inset 0 1px 0 var(--lg-rim),
+    inset 0 -1px 0 var(--lg-rim-soft),
+    0 30px 70px rgba(0, 0, 0, 0.55);
+  transform-origin: 50% 50%;
+}
+
+.lightbox-img-wrapper {
+  background: radial-gradient(circle at center, rgba(30, 41, 59, 0.55) 0%, rgba(7, 10, 18, 0.78) 100%);
+  margin: 10px 10px 0;
+  border-radius: 14px;
+  overflow: hidden;   /* the image always fits; avoids a 1px rounding scrollbar */
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 2px 12px rgba(0, 0, 0, 0.35);
+}
+
+.lightbox-caption {
+  background: transparent;
+  border-top: none;
+}
+
+.lightbox-close,
+.lightbox-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  color: var(--text-main);
+  background:
+    radial-gradient(circle at 50% 0%, var(--lg-light), transparent 70%),
+    var(--lg-tint);
+  -webkit-backdrop-filter: blur(12px) saturate(180%);
+  backdrop-filter: blur(12px) saturate(180%);
+  border: 1px solid var(--lg-rim-soft);
+  box-shadow: inset 0 1px 0 var(--lg-rim), 0 6px 16px rgba(0, 0, 0, 0.3);
+}
+
+.lightbox-close {
+  top: 18px;
+  right: 18px;
+  font-size: 1.6rem;
+  padding-bottom: 3px;
+}
+
+.lightbox-modal:not(.has-nav) .lightbox-nav { display: none; }
+
+.lightbox-close:hover,
+.lightbox-nav:hover {
+  color: var(--accent-cyan);
+  background:
+    radial-gradient(circle at 50% 0%, var(--lg-light), transparent 70%),
+    var(--lg-tint-strong);
+}
+
+/* --------------------------------------------------------------------------
+   Photos: glass frame and inspection lens
+   -------------------------------------------------------------------------- */
+.image-wrapper::after,
+.project-img-box::after,
+.ups-shot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.10) 0%, transparent 28%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.07),
+    inset 0 -10px 24px rgba(0, 0, 0, 0.18);
+}
+
+/* The lens replaces the hover zoom on board images */
+html.lg-lens-ready .pcb-preview-card:hover .hero-pcb-img,
+html.lg-lens-ready .project-card:hover .project-img {
+  transform: none;
+}
+
+.lg-lens {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1001;
+  width: 150px;
+  height: 150px;
+  margin: -75px 0 0 -75px;
+  border-radius: 50%;
+  pointer-events: none;
+  background-color: #0b0f15;
+  background-repeat: no-repeat;
+  box-shadow:
+    inset 0 2px 1px rgba(255, 255, 255, 0.55),
+    inset 0 -2px 2px rgba(255, 255, 255, 0.12),
+    inset 0 0 18px rgba(0, 0, 0, 0.35),
+    0 0 0 1px rgba(255, 255, 255, 0.18),
+    0 14px 30px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+/* Barrel shading and a top sheen make the disc read as a lens */
+.lg-lens::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse 70% 40% at 50% 8%, rgba(255, 255, 255, 0.35), transparent 70%),
+    radial-gradient(circle, transparent 58%, rgba(0, 0, 0, 0.28) 100%);
+}
+
+/* Thin colour fringe at the rim, like the per-channel split in the shader */
+.lg-lens::after {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  border-radius: 50%;
+  box-shadow: inset 1.5px 0 0 rgba(255, 80, 60, 0.35), inset -1.5px 0 0 rgba(60, 140, 255, 0.35);
+}
+
+@media (hover: none) {
+  .lg-lens { display: none; }
+}
+
+/* Small chips get a lighter glass */
+.tag,
+.badge-item,
+.date-badge,
+.system-badge,
+.view-chip {
+  -webkit-backdrop-filter: blur(8px) saturate(160%);
+  backdrop-filter: blur(8px) saturate(160%);
+  border-radius: var(--radius-full);
+}
+
+.badge-item { border-radius: 12px; }
+
+/* Images inside glass cards follow the larger radius */
+.image-wrapper,
+.project-img-box,
+.ups-shot {
+  border-radius: calc(var(--lg-radius) - 6px);
+  overflow: hidden;
+}
+
+/* --------------------------------------------------------------------------
+   Fallbacks
+   -------------------------------------------------------------------------- */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-panel, .lg-surface, .site-header::before, .dropdown-menu,
+  .action-btn, .btn-outline, .mobile-toggle {
+    background: var(--bg-card);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .lg-backdrop { display: none; }
+  .glass-panel, .lg-surface, .site-header::before, .dropdown-menu,
+  .action-btn, .btn-outline, .mobile-toggle, .main-nav {
+    background: var(--bg-card) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-wave { display: none; }
+}
+
+@media print {
+  .lg-backdrop { display: none; }
+  .lg-melt-goo, .lg-wave-host, .lg-lens { display: none; }
+  .site-header::before { display: none; }
+}
+
+/* The switch and selector are wider than the old icons: keep nav labels
+   on one line and tighten the gaps before the mobile menu takes over */
+.main-nav .nav-links a { white-space: nowrap; }
+
+@media (min-width: 769px) and (max-width: 1180px) {
+  .main-nav .nav-links { gap: 1.1rem; }
+  .main-nav .nav-links a { font-size: 0.86rem; }
+  .header-actions { gap: 0.5rem; }
+}
+
+/* Narrow phones: smaller selector and switch so the header fits */
+@media (max-width: 480px) {
+  .header-actions { gap: 0.4rem; }
+  .lg-melt { gap: 0.4rem; }
+  .lg-seg-opt { min-width: 28px; font-size: 0.72rem; }
+  #lang-toggle-btn, #theme-toggle-btn { height: 32px; }
+  #theme-toggle-btn { width: 54px; padding: 0 7px; }
+  #theme-toggle-btn .lg-thumb { width: 26px; height: 26px; }
+  #theme-toggle-btn .sun-icon, #theme-toggle-btn .moon-icon { width: 14px; height: 14px; }
+}
+
+@media (max-width: 420px) {
+  .mobile-toggle { flex-shrink: 0; }
+  #cv-dropdown-btn { padding: 0 0.7rem; height: 32px; }
+  #cv-dropdown-btn span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
