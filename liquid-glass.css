@@ -15,9 +15,9 @@
   --lg-light: rgba(255, 255, 255, 0.10);
   --lg-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
   --lg-blur: 16px;
-  --lg-blob-1: rgba(232, 163, 61, 0.55);
-  --lg-blob-2: rgba(98, 180, 135, 0.45);
-  --lg-blob-3: rgba(86, 120, 220, 0.45);
+  --lg-grid-minor: rgba(255, 255, 255, 0.035);
+  --lg-grid-major: rgba(255, 255, 255, 0.07);
+  --lg-trace: rgba(232, 163, 61, 0.16);
   --lg-radius: 16px;
 }
 
@@ -28,9 +28,9 @@
   --lg-rim-soft: rgba(30, 33, 40, 0.08);
   --lg-light: rgba(255, 255, 255, 0.55);
   --lg-shadow: 0 10px 30px rgba(60, 45, 20, 0.12);
-  --lg-blob-1: rgba(232, 163, 61, 0.45);
-  --lg-blob-2: rgba(98, 180, 135, 0.35);
-  --lg-blob-3: rgba(110, 140, 230, 0.30);
+  --lg-grid-minor: rgba(30, 33, 40, 0.05);
+  --lg-grid-major: rgba(30, 33, 40, 0.09);
+  --lg-trace: rgba(168, 100, 26, 0.20);
 }
 
 /* --------------------------------------------------------------------------
@@ -44,23 +44,30 @@
   overflow: hidden;
 }
 
-.lg-blob {
+/* Engineering sheet: fine grid with a heavier line every 5 cells */
+.lg-grid,
+.lg-traces {
   position: absolute;
-  width: 46vmax;
-  height: 46vmax;
-  border-radius: 50%;
-  filter: blur(70px);
-  opacity: 0.9;
-  will-change: transform;
+  inset: 0;
 }
 
-.lg-blob:nth-child(1) { background: var(--lg-blob-1); top: -12vmax; left: -10vmax; animation: lg-drift-1 28s ease-in-out infinite alternate; }
-.lg-blob:nth-child(2) { background: var(--lg-blob-2); bottom: -16vmax; right: -12vmax; animation: lg-drift-2 34s ease-in-out infinite alternate; }
-.lg-blob:nth-child(3) { background: var(--lg-blob-3); top: 30vh; left: 35vw; width: 34vmax; height: 34vmax; animation: lg-drift-3 40s ease-in-out infinite alternate; }
+.lg-grid {
+  background-image:
+    linear-gradient(var(--lg-grid-major) 1px, transparent 1px),
+    linear-gradient(90deg, var(--lg-grid-major) 1px, transparent 1px),
+    linear-gradient(var(--lg-grid-minor) 1px, transparent 1px),
+    linear-gradient(90deg, var(--lg-grid-minor) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  background-position: -1px -1px;
+}
 
-@keyframes lg-drift-1 { to { transform: translate(18vw, 22vh) scale(1.15); } }
-@keyframes lg-drift-2 { to { transform: translate(-22vw, -18vh) scale(0.9); } }
-@keyframes lg-drift-3 { to { transform: translate(-25vw, 15vh) scale(1.2); } }
+/* PCB copper: 45-degree traces, vias and an SMD footprint, tiled.
+   The SVG is a mask, so the colour comes from the theme. */
+.lg-traces {
+  background: var(--lg-trace);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480' fill='none' stroke='black'%3E%3Cg stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M0 48H168L216 96H336L384 48H480'/%3E%3Cpath d='M0 312H96L144 360H288L336 312H480'/%3E%3Cpath d='M0 336H72L120 384H264L312 336H480' opacity='.6'/%3E%3Cpath d='M240 0V24L264 48'/%3E%3Cpath d='M432 480V432L456 408'/%3E%3Cpath d='M24 480V420'/%3E%3Cpath d='M192 168H264L288 192V240'/%3E%3Cpath d='M360 168V216L384 240H432'/%3E%3C/g%3E%3Cg stroke-width='2'%3E%3Ccircle cx='456' cy='408' r='5'/%3E%3Ccircle cx='24' cy='414' r='5'/%3E%3Ccircle cx='192' cy='168' r='5'/%3E%3Ccircle cx='288' cy='246' r='5'/%3E%3Ccircle cx='360' cy='162' r='5'/%3E%3Ccircle cx='438' cy='240' r='5'/%3E%3C/g%3E%3Cg fill='black' stroke='none'%3E%3Crect x='80' y='200' width='8' height='14' rx='1'/%3E%3Crect x='96' y='200' width='8' height='14' rx='1'/%3E%3Crect x='112' y='200' width='8' height='14' rx='1'/%3E%3Crect x='128' y='200' width='8' height='14' rx='1'/%3E%3Crect x='80' y='250' width='8' height='14' rx='1'/%3E%3Crect x='96' y='250' width='8' height='14' rx='1'/%3E%3Crect x='112' y='250' width='8' height='14' rx='1'/%3E%3Crect x='128' y='250' width='8' height='14' rx='1'/%3E%3C/g%3E%3Crect x='74' y='218' width='68' height='28' rx='2' stroke-width='1.5'/%3E%3C/svg%3E") 0 0 / 480px 480px repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480' fill='none' stroke='black'%3E%3Cg stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M0 48H168L216 96H336L384 48H480'/%3E%3Cpath d='M0 312H96L144 360H288L336 312H480'/%3E%3Cpath d='M0 336H72L120 384H264L312 336H480' opacity='.6'/%3E%3Cpath d='M240 0V24L264 48'/%3E%3Cpath d='M432 480V432L456 408'/%3E%3Cpath d='M24 480V420'/%3E%3Cpath d='M192 168H264L288 192V240'/%3E%3Cpath d='M360 168V216L384 240H432'/%3E%3C/g%3E%3Cg stroke-width='2'%3E%3Ccircle cx='456' cy='408' r='5'/%3E%3Ccircle cx='24' cy='414' r='5'/%3E%3Ccircle cx='192' cy='168' r='5'/%3E%3Ccircle cx='288' cy='246' r='5'/%3E%3Ccircle cx='360' cy='162' r='5'/%3E%3Ccircle cx='438' cy='240' r='5'/%3E%3C/g%3E%3Cg fill='black' stroke='none'%3E%3Crect x='80' y='200' width='8' height='14' rx='1'/%3E%3Crect x='96' y='200' width='8' height='14' rx='1'/%3E%3Crect x='112' y='200' width='8' height='14' rx='1'/%3E%3Crect x='128' y='200' width='8' height='14' rx='1'/%3E%3Crect x='80' y='250' width='8' height='14' rx='1'/%3E%3Crect x='96' y='250' width='8' height='14' rx='1'/%3E%3Crect x='112' y='250' width='8' height='14' rx='1'/%3E%3Crect x='128' y='250' width='8' height='14' rx='1'/%3E%3C/g%3E%3Crect x='74' y='218' width='68' height='28' rx='2' stroke-width='1.5'/%3E%3C/svg%3E") 0 0 / 480px 480px repeat;
+}
 
 main, footer { position: relative; z-index: 1; }
 
@@ -223,10 +230,6 @@ html, body { overflow-x: clip; }
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lg-blob { animation: none; }
 }
 
 @media print {

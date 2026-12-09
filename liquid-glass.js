@@ -16,12 +16,12 @@
 
   var reduceTransparency = window.matchMedia('(prefers-reduced-transparency: reduce)').matches;
 
-  /* ---------- Backdrop blobs ---------- */
+  /* ---------- Backdrop: grid + PCB traces ---------- */
   if (!reduceTransparency && !document.querySelector('.lg-backdrop')) {
     var backdrop = document.createElement('div');
     backdrop.className = 'lg-backdrop';
     backdrop.setAttribute('aria-hidden', 'true');
-    backdrop.innerHTML = '<span class="lg-blob"></span><span class="lg-blob"></span><span class="lg-blob"></span>';
+    backdrop.innerHTML = '<span class="lg-grid"></span><span class="lg-traces"></span>';
     document.body.insertBefore(backdrop, document.body.firstChild);
   }
 
