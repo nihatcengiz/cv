@@ -1,0 +1,235 @@
+/* ==========================================================================
+   Liquid Glass layer (experimental branch: liquid-glass-ui)
+   Idea adapted from bilalgursen/liquid-glass (MIT, React + WebGL2).
+   This is a vanilla re-implementation: CSS backdrop-filter for frost,
+   an SVG displacement map (built in liquid-glass.js from a rounded-box
+   bevel height field) for edge refraction, rim + pointer light in CSS.
+   Remove this file and liquid-glass.js to get the flat design back.
+   ========================================================================== */
+
+:root {
+  --lg-tint: rgba(22, 27, 36, 0.42);
+  --lg-tint-strong: rgba(22, 27, 36, 0.62);
+  --lg-rim: rgba(255, 255, 255, 0.22);
+  --lg-rim-soft: rgba(255, 255, 255, 0.06);
+  --lg-light: rgba(255, 255, 255, 0.10);
+  --lg-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  --lg-blur: 16px;
+  --lg-blob-1: rgba(232, 163, 61, 0.55);
+  --lg-blob-2: rgba(98, 180, 135, 0.45);
+  --lg-blob-3: rgba(86, 120, 220, 0.45);
+  --lg-radius: 16px;
+}
+
+[data-theme="light"] {
+  --lg-tint: rgba(255, 253, 249, 0.50);
+  --lg-tint-strong: rgba(255, 253, 249, 0.72);
+  --lg-rim: rgba(255, 255, 255, 0.85);
+  --lg-rim-soft: rgba(30, 33, 40, 0.08);
+  --lg-light: rgba(255, 255, 255, 0.55);
+  --lg-shadow: 0 10px 30px rgba(60, 45, 20, 0.12);
+  --lg-blob-1: rgba(232, 163, 61, 0.45);
+  --lg-blob-2: rgba(98, 180, 135, 0.35);
+  --lg-blob-3: rgba(110, 140, 230, 0.30);
+}
+
+/* --------------------------------------------------------------------------
+   Backdrop: glass needs something behind it to bend
+   -------------------------------------------------------------------------- */
+.lg-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.lg-blob {
+  position: absolute;
+  width: 46vmax;
+  height: 46vmax;
+  border-radius: 50%;
+  filter: blur(70px);
+  opacity: 0.9;
+  will-change: transform;
+}
+
+.lg-blob:nth-child(1) { background: var(--lg-blob-1); top: -12vmax; left: -10vmax; animation: lg-drift-1 28s ease-in-out infinite alternate; }
+.lg-blob:nth-child(2) { background: var(--lg-blob-2); bottom: -16vmax; right: -12vmax; animation: lg-drift-2 34s ease-in-out infinite alternate; }
+.lg-blob:nth-child(3) { background: var(--lg-blob-3); top: 30vh; left: 35vw; width: 34vmax; height: 34vmax; animation: lg-drift-3 40s ease-in-out infinite alternate; }
+
+@keyframes lg-drift-1 { to { transform: translate(18vw, 22vh) scale(1.15); } }
+@keyframes lg-drift-2 { to { transform: translate(-22vw, -18vh) scale(0.9); } }
+@keyframes lg-drift-3 { to { transform: translate(-25vw, 15vh) scale(1.2); } }
+
+main, footer { position: relative; z-index: 1; }
+
+/* overflow-x: hidden on body made body a scroll box, so the sticky header
+   scrolled away. clip hides the overflow without that side effect. */
+html, body { overflow-x: clip; }
+
+/* --------------------------------------------------------------------------
+   Shared glass surface
+   -------------------------------------------------------------------------- */
+.glass-panel,
+.lg-surface {
+  --lg-mx: 50%;
+  --lg-my: 0%;
+  background:
+    radial-gradient(circle at var(--lg-mx) var(--lg-my), var(--lg-light), transparent 45%),
+    linear-gradient(180deg, var(--lg-rim-soft), transparent 40%),
+    var(--lg-tint);
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(170%);
+  backdrop-filter: blur(var(--lg-blur)) saturate(170%);
+  border: 1px solid var(--lg-rim-soft);
+  border-radius: var(--lg-radius);
+  box-shadow:
+    inset 0 1px 0 var(--lg-rim),
+    inset 0 -1px 0 var(--lg-rim-soft),
+    inset 1px 0 0 var(--lg-rim-soft),
+    var(--lg-shadow);
+}
+
+.glass-panel:hover {
+  border-color: var(--lg-rim);
+}
+
+/* Refraction (Chromium only: SVG filter inside backdrop-filter).
+   The filter id is set per element by liquid-glass.js. */
+.lg-refract {
+  -webkit-backdrop-filter: var(--lg-filter) blur(4px) saturate(170%);
+  backdrop-filter: var(--lg-filter) blur(4px) saturate(170%);
+}
+
+/* --------------------------------------------------------------------------
+   Header: glass sits on ::before so the fixed mobile nav and the dropdown
+   keep the page as their backdrop (backdrop-filter on the header itself
+   would trap both).
+   -------------------------------------------------------------------------- */
+.site-header,
+[data-theme="light"] .site-header {
+  background: transparent;
+  border-bottom-color: var(--lg-rim-soft);
+}
+
+.site-header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--lg-tint-strong);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: inset 0 -1px 0 var(--lg-rim-soft), inset 0 1px 0 var(--lg-rim);
+  pointer-events: none;
+}
+
+.dropdown-menu {
+  background: var(--lg-tint-strong);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid var(--lg-rim-soft);
+  border-radius: 14px;
+  box-shadow: inset 0 1px 0 var(--lg-rim), var(--lg-shadow);
+}
+
+.dropdown-item { border-radius: 10px; }
+
+@media (max-width: 768px) {
+  .main-nav {
+    background: var(--lg-tint-strong);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Controls: pill glass buttons with a springy press
+   -------------------------------------------------------------------------- */
+.action-btn,
+.btn-outline,
+.mobile-toggle {
+  background:
+    radial-gradient(circle at var(--lg-mx, 50%) var(--lg-my, 0%), var(--lg-light), transparent 60%),
+    var(--lg-tint);
+  -webkit-backdrop-filter: blur(10px) saturate(170%);
+  backdrop-filter: blur(10px) saturate(170%);
+  border: 1px solid var(--lg-rim-soft);
+  box-shadow: inset 0 1px 0 var(--lg-rim), 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+
+.action-btn,
+.btn,
+.mobile-toggle {
+  border-radius: var(--radius-full);
+  transition:
+    transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.action-btn:active,
+.btn:active,
+.mobile-toggle:active {
+  transform: scale(0.94);
+  transition-duration: 0.12s;
+}
+
+.btn-primary {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.15),
+    0 6px 18px rgba(232, 163, 61, 0.30);
+}
+
+/* Small chips get a lighter glass */
+.tag,
+.badge-item,
+.date-badge,
+.system-badge,
+.view-chip {
+  -webkit-backdrop-filter: blur(8px) saturate(160%);
+  backdrop-filter: blur(8px) saturate(160%);
+  border-radius: var(--radius-full);
+}
+
+.badge-item { border-radius: 12px; }
+
+/* Images inside glass cards follow the larger radius */
+.image-wrapper,
+.project-img-box,
+.ups-shot {
+  border-radius: calc(var(--lg-radius) - 6px);
+  overflow: hidden;
+}
+
+/* --------------------------------------------------------------------------
+   Fallbacks
+   -------------------------------------------------------------------------- */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-panel, .lg-surface, .site-header::before, .dropdown-menu,
+  .action-btn, .btn-outline, .mobile-toggle {
+    background: var(--bg-card);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .lg-backdrop { display: none; }
+  .glass-panel, .lg-surface, .site-header::before, .dropdown-menu,
+  .action-btn, .btn-outline, .mobile-toggle, .main-nav {
+    background: var(--bg-card) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-blob { animation: none; }
+}
+
+@media print {
+  .lg-backdrop { display: none; }
+  .site-header::before { display: none; }
+}
