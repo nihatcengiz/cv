@@ -1,0 +1,19 @@
+name: Redeploy Pages for ios
+
+# Pages deploys only from main. When ios changes, run the main deploy
+# again so /ios/ shows the new version.
+on:
+  push:
+    branches: ["ios"]
+
+permissions:
+  actions: write
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run the Pages deploy on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main --repo "${{ github.repository }}"
