@@ -281,6 +281,159 @@
     }, { passive: true });
   }
 
+  /* ---------- Popups: open like a drop that lands, close softly ----------
+     script.js toggles the classes; we watch them and spring the transform. */
+  var SPRING_POP = { omega: 15, zeta: 0.52 };
+
+  function popFor(panel, isOpen, opts) {
+    var s = new Spring(isOpen() ? 1 : 0, SPRING_POP);
+    var base = opts.base || '';
+    var m = {
+      springs: [s],
+      render: function () {
+        var x = s.x;
+        // stretch along the drop direction while it moves fast
+        var st = Math.max(-0.12, Math.min(s.v * 0.012, 0.12));
+        var sc = opts.from + (1 - opts.from) * x;
+        var sx = sc * (1 - st * 0.5), sy = sc * (1 + st);
+        if (x === 1 && s.v === 0) { panel.style.transform = base || ''; return; }
+        panel.style.transform = base + ' translateY(' + ((1 - x) * opts.drop).toFixed(2) + 'px) scale(' +
+          sx.toFixed(4) + ',' + sy.toFixed(4) + ')';
+      }
+    };
+    var was = isOpen();
+    return function () {
+      var now = isOpen();
+      if (now === was) return;
+      was = now;
+      if (now) { s.x = 0; s.v = 0; s.t = 1; }
+      else { s.t = 0.4; }                // shrink a little while CSS fades it out
+      kick(m);
+    };
+  }
+
+  function watch(target, el, isOpen, opts) {
+    if (!target || !el) return;
+    var onChange = popFor(el, isOpen, opts);
+    new MutationObserver(onChange).observe(target, { attributes: true, attributeFilter: ['class'] });
+  }
+
+  var ddWrap = document.querySelector('.dropdown-wrapper');
+  watch(ddWrap, ddWrap && ddWrap.querySelector('.dropdown-menu'),
+    function () { return ddWrap.classList.contains('open'); }, { from: 0.86, drop: -10 });
+
+  var mainNav = document.getElementById('main-nav');
+  watch(mainNav, mainNav, function () {
+    return mainNav.classList.contains('open') && window.matchMedia('(max-width: 768px)').matches;
+  }, { from: 0.94, drop: -16 });
+
+  var lbModal = document.getElementById('lightbox-modal');
+  var lbDialog = lbModal && lbModal.querySelector('.lightbox-dialog');
+  watch(lbModal, lbDialog, function () { return lbModal.classList.contains('active'); }, { from: 0.82, drop: 24 });
+
+  // A new slide gives the image a small jelly settle
+  var lbImg = document.getElementById('lightbox-img');
+  if (lbImg) {
+    var js = new Spring(1, SPRING_PRESS);
+    var jm = {
+      springs: [js],
+      render: function () {
+        lbImg.style.transform = js.x === 1 && js.v === 0 ? '' :
+          'scale(' + (js.x * (1 + (1 - js.x) * 0.5)).toFixed(4) + ',' + js.x.toFixed(4) + ')';
+      }
+    };
+    new MutationObserver(function () { js.x = 0.94; js.v = 0; js.t = 1; kick(jm); })
+      .observe(lbImg, { attributes: true, attributeFilter: ['src'] });
+  }
+
+  /* ---------- Photo lens: a glass drop that magnifies boards ----------
+     Port of the GlassLens idea: the lens chases the pointer on a spring and
+     stretches along its speed; the view inside is the same image, enlarged. */
+  var LENS_IMGS = '.hero-pcb-img, .project-img, .lightbox-img';
+  var ZOOM = 2.2;
+  var finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+
+  if (finePointer) {
+    var lens = document.createElement('div');
+    lens.className = 'lg-lens';
+    lens.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(lens);
+    root.classList.add('lg-lens-ready');
+
+    var LENS_R = 75;
+    var lx = new Spring(0, { omega: 22, zeta: 0.75 });
+    var ly = new Spring(0, { omega: 22, zeta: 0.75 });
+    var la = new Spring(0, { omega: 14, zeta: 0.6 });   // appear / disappear
+    var current = null;
+
+    // Where the picture is actually drawn inside the <img> box (object-fit aware)
+    function drawnRect(img) {
+      var r = img.getBoundingClientRect();
+      var nw = img.naturalWidth || r.width, nh = img.naturalHeight || r.height;
+      var fit = getComputedStyle(img).objectFit;
+      var k;
+      if (fit === 'contain') k = Math.min(r.width / nw, r.height / nh);
+      else if (fit === 'cover') k = Math.max(r.width / nw, r.height / nh);
+      else return { x: r.left, y: r.top, w: r.width, h: r.height, box: r };
+      var w = nw * k, h = nh * k;
+      return { x: r.left + (r.width - w) / 2, y: r.top + (r.height - h) / 2, w: w, h: h, box: r };
+    }
+
+    var lensMover = {
+      springs: [lx, ly, la],
+      render: function () {
+        var a = Math.max(0, Math.min(la.x, 1.2));
+        lens.style.opacity = Math.min(a, 1).toFixed(3);
+        if (a <= 0.001) { lens.style.transform = 'scale(0)'; return; }
+        var vx = lx.v, vy = ly.v;
+        var speed = Math.sqrt(vx * vx + vy * vy);
+        var st = Math.min(speed * 0.00025, 0.22);
+        var ang = Math.atan2(vy, vx) * 180 / Math.PI;
+        lens.style.transform = 'translate(' + lx.x.toFixed(1) + 'px,' + ly.x.toFixed(1) + 'px) ' +
+          'rotate(' + ang.toFixed(1) + 'deg) scale(' + (a * (1 + st)).toFixed(3) + ',' + (a * (1 - st * 0.6)).toFixed(3) + ') ' +
+          'rotate(' + (-ang).toFixed(1) + 'deg)';
+        if (current) {
+          var d = drawnRect(current);
+          lens.style.backgroundSize = (d.w * ZOOM).toFixed(1) + 'px ' + (d.h * ZOOM).toFixed(1) + 'px';
+          lens.style.backgroundPosition =
+            (-((lx.x - d.x) * ZOOM - LENS_R)).toFixed(1) + 'px ' + (-((ly.x - d.y) * ZOOM - LENS_R)).toFixed(1) + 'px';
+        }
+      }
+    };
+
+    function overPicture(img, e) {
+      var d = drawnRect(img);
+      return e.clientX >= d.x && e.clientX <= d.x + d.w && e.clientY >= d.y && e.clientY <= d.y + d.h;
+    }
+
+    document.addEventListener('pointermove', function (e) {
+      if (e.pointerType !== 'mouse') return;
+      var img = e.target.closest && e.target.closest(LENS_IMGS);
+      if (!img) {
+        // pointer may be on an overlay above the image (badges, hints)
+        var box = e.target.closest && e.target.closest('.image-wrapper, .project-img-box, .lightbox-img-wrapper');
+        img = box && box.querySelector(LENS_IMGS);
+      }
+      if (img && img.complete && img.naturalWidth && overPicture(img, e)) {
+        if (current !== img) {
+          current = img;
+          lens.style.backgroundImage = 'url("' + (img.currentSrc || img.src) + '")';
+          if (la.x < 0.05) { lx.x = e.clientX; ly.x = e.clientY; lx.v = ly.v = 0; }
+        }
+        lx.t = e.clientX; ly.t = e.clientY; la.t = 1;
+      } else {
+        la.t = 0;
+        if (la.x < 0.05) current = null;
+      }
+      kick(lensMover);
+    }, { passive: true });
+
+    function hideLens() { la.t = 0; kick(lensMover); }
+    document.addEventListener('pointerleave', hideLens);
+    window.addEventListener('scroll', hideLens, { passive: true });
+    if (lbModal) new MutationObserver(hideLens).observe(lbModal, { attributes: true, attributeFilter: ['class'] });
+  }
+
   /* ---------- Refraction lenses (Chromium) ---------- */
   var brands = navigator.userAgentData && navigator.userAgentData.brands;
   var isChromium = !!(brands && brands.some(function (b) { return /Chromium/.test(b.brand); }));
