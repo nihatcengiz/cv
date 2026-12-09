@@ -18,8 +18,19 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      # Live CV from main at the site root
+      - name: Checkout main
         uses: actions/checkout@v4
+        with:
+          ref: main
+          path: site
+
+      # Liquid glass preview from the ios branch at /ios/
+      - name: Checkout ios
+        uses: actions/checkout@v4
+        with:
+          ref: ios
+          path: site/ios
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -27,7 +38,7 @@ jobs:
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: site
 
   deploy:
     needs: build
