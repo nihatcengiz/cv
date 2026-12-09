@@ -169,19 +169,13 @@ html, body { overflow-x: clip; }
 .btn,
 .mobile-toggle {
   border-radius: var(--radius-full);
+  /* transform is driven by the spring in liquid-glass.js */
   transition:
-    transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1),
     background-color var(--transition-fast),
     border-color var(--transition-fast),
     color var(--transition-fast),
     box-shadow var(--transition-fast);
-}
-
-.action-btn:active,
-.btn:active,
-.mobile-toggle:active {
-  transform: scale(0.94);
-  transition-duration: 0.12s;
+  will-change: transform;
 }
 
 .btn-primary {
@@ -189,6 +183,200 @@ html, body { overflow-x: clip; }
     inset 0 1px 0 rgba(255, 255, 255, 0.45),
     inset 0 -2px 6px rgba(0, 0, 0, 0.15),
     0 6px 18px rgba(232, 163, 61, 0.30);
+}
+
+/* --------------------------------------------------------------------------
+   Melt group: language selector + theme switch.
+   The buttons are transparent; their bodies are drawn by .lg-melt-goo, a
+   layer of plain shapes run through a blur + alpha threshold filter
+   (#lg-goo, built in JS), so the shapes fuse like liquid when they meet.
+   Same idea as the smooth-min "melt" in the original shader.
+   -------------------------------------------------------------------------- */
+.lg-melt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.lg-melt-goo {
+  position: absolute;
+  inset: -12px;
+  pointer-events: none;
+  filter: url(#lg-goo) drop-shadow(0 4px 10px rgba(0, 0, 0, 0.22));
+  opacity: 0.78;
+}
+
+[data-theme="light"] .lg-melt-goo {
+  opacity: 0.72;
+  filter: url(#lg-goo) drop-shadow(0 4px 10px rgba(60, 45, 20, 0.12));
+}
+
+.lg-melt-goo i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background: var(--lg-goo);
+  border-radius: 999px;
+  transform-origin: 0 0;
+}
+
+:root { --lg-goo: #2a313d; }
+[data-theme="light"] { --lg-goo: #ffffff; }
+
+.lg-melt .action-btn {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.lg-melt .action-btn:hover {
+  border-color: transparent;
+}
+
+/* No SVG goo support (Safari bug) or no JS: fall back to plain glass */
+html:not(.lg-goo-ready) .lg-melt-goo { display: none; }
+html:not(.lg-goo-ready) .lg-melt .action-btn {
+  background: var(--lg-tint);
+  border-color: var(--lg-rim-soft);
+  box-shadow: inset 0 1px 0 var(--lg-rim);
+}
+
+/* Shared liquid thumb */
+.lg-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.04)),
+    var(--accent-cyan);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.18),
+    0 2px 6px rgba(0, 0, 0, 0.25);
+  transform-origin: 50% 50%;
+  will-change: transform;
+  pointer-events: none;
+}
+
+/* TR | EN segmented selector inside the language button */
+#lang-toggle-btn {
+  padding: 0;
+  height: 36px;
+}
+
+#lang-toggle-btn .flag-icon,
+#lang-toggle-btn .lang-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.lg-seg {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 100%;
+  padding: 3px;
+}
+
+.lg-seg .lg-thumb {
+  width: calc(50% - 3px);
+  height: calc(100% - 6px);
+}
+
+.lg-seg-opt {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-width: 38px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  transition: color var(--transition-fast);
+}
+
+html[lang="tr"] .lg-seg-opt:nth-of-type(2),
+html[lang="en"] .lg-seg-opt:nth-of-type(3) {
+  color: #12161d;
+}
+
+[data-theme="light"][lang="tr"] .lg-seg-opt:nth-of-type(2),
+[data-theme="light"][lang="en"] .lg-seg-opt:nth-of-type(3) {
+  color: #ffffff;
+}
+
+/* Theme switch: sun and moon at the ends, the thumb slides between them */
+#theme-toggle-btn {
+  position: relative;
+  width: 64px;
+  height: 36px;
+  justify-content: space-between;
+  padding: 0 10px;
+}
+
+#theme-toggle-btn .sun-icon,
+#theme-toggle-btn .moon-icon {
+  display: block;
+  position: relative;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+  transition: color var(--transition-fast);
+}
+
+#theme-toggle-btn .sun-icon { order: 1; }
+#theme-toggle-btn .moon-icon { order: 2; }
+#theme-toggle-btn .moon-icon { color: #12161d; }
+[data-theme="light"] #theme-toggle-btn .moon-icon { color: var(--text-muted); }
+[data-theme="light"] #theme-toggle-btn .sun-icon { color: #ffffff; }
+
+#theme-toggle-btn .lg-thumb {
+  width: 30px;
+  height: 30px;
+}
+
+/* --------------------------------------------------------------------------
+   Wave: a ring of light spreads from the click point on a glass card
+   -------------------------------------------------------------------------- */
+.glass-panel { position: relative; }
+
+.lg-wave-host {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.lg-wave {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  border-radius: 50%;
+  background: radial-gradient(circle, transparent 52%, var(--lg-wave) 64%, transparent 72%);
+  animation: lg-wave 0.9s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+:root { --lg-wave: rgba(255, 255, 255, 0.22); }
+[data-theme="light"] { --lg-wave: rgba(168, 100, 26, 0.22); }
+
+@keyframes lg-wave {
+  from { transform: scale(1); opacity: 1; }
+  to { transform: scale(var(--lg-wave-size, 40)); opacity: 0; }
 }
 
 /* Small chips get a lighter glass */
@@ -232,7 +420,46 @@ html, body { overflow-x: clip; }
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .lg-wave { display: none; }
+}
+
 @media print {
   .lg-backdrop { display: none; }
+  .lg-melt-goo, .lg-wave-host { display: none; }
   .site-header::before { display: none; }
+}
+
+/* The switch and selector are wider than the old icons: keep nav labels
+   on one line and tighten the gaps before the mobile menu takes over */
+.main-nav .nav-links a { white-space: nowrap; }
+
+@media (min-width: 769px) and (max-width: 1180px) {
+  .main-nav .nav-links { gap: 1.1rem; }
+  .main-nav .nav-links a { font-size: 0.86rem; }
+  .header-actions { gap: 0.5rem; }
+}
+
+/* Narrow phones: smaller selector and switch so the header fits */
+@media (max-width: 480px) {
+  .header-actions { gap: 0.4rem; }
+  .lg-melt { gap: 0.4rem; }
+  .lg-seg-opt { min-width: 28px; font-size: 0.72rem; }
+  #lang-toggle-btn, #theme-toggle-btn { height: 32px; }
+  #theme-toggle-btn { width: 54px; padding: 0 7px; }
+  #theme-toggle-btn .lg-thumb { width: 26px; height: 26px; }
+  #theme-toggle-btn .sun-icon, #theme-toggle-btn .moon-icon { width: 14px; height: 14px; }
+}
+
+@media (max-width: 420px) {
+  .mobile-toggle { flex-shrink: 0; }
+  #cv-dropdown-btn { padding: 0 0.7rem; height: 32px; }
+  #cv-dropdown-btn span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
